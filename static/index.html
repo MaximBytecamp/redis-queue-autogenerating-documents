@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales Reports</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f2f5;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #305496;
+      color: #fff;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.18);
+    }
+    header h1 { font-size: 1.25rem; font-weight: 600; }
+    header span { opacity: .6; font-size: .9rem; }
+
+    .page {
+      max-width: 1240px;
+      margin: 28px auto;
+      padding: 0 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ─── Stats bar ─── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px;
+    }
+    .stat-card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.07);
+    }
+    .stat-card .val {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #305496;
+      line-height: 1.1;
+    }
+    .stat-card .lbl {
+      font-size: .76rem;
+      color: #888;
+      margin-top: 4px;
+    }
+    .stat-card.highlight .val { color: #1a7f4b; }
+    .stat-card.warn .val { color: #c0392b; }
+
+    /* ─── Date hint ─── */
+    .date-hint {
+      background: #eef2fb;
+      border: 1.5px solid #c5d3ef;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: .84rem;
+      color: #305496;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .date-hint strong { font-weight: 700; }
+    .date-hint.empty {
+      background: #fff8e1;
+      border-color: #ffe082;
+      color: #856404;
+    }
+
+    /* ─── Main grid ─── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 22px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    .card h2 {
+      font-size: .95rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+      color: #305496;
+      border-bottom: 2px solid #e8edf5;
+      padding-bottom: 10px;
+    }
+
+    label {
+      display: block;
+      font-size: .8rem;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 5px;
+      margin-top: 14px;
+    }
+    label:first-of-type { margin-top: 0; }
+
+    input[type="date"] {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1.5px solid #d0d7e3;
+      border-radius: 7px;
+      font-size: .9rem;
+      outline: none;
+      transition: border-color .15s;
+    }
+    input[type="date"]:focus { border-color: #305496; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 9px 18px;
+      border: none;
+      border-radius: 7px;
+      font-size: .86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: #305496; color: #fff; width: 100%; justify-content: center; margin-top: 18px; }
+    .btn-primary:hover { opacity: .88; }
+    .btn-outline { background: transparent; border: 1.5px solid #305496; color: #305496; width: 100%; justify-content: center; margin-top: 8px; }
+    .btn-outline:hover { background: #eef2fb; }
+    .btn-sm { padding: 5px 12px; font-size: .79rem; width: auto; }
+    .btn-success { background: #1a7f4b; color: #fff; }
+    .btn-success:hover { opacity: .88; }
+    .btn-reset { background: transparent; border: 1.5px solid #999; color: #666; width: 100%; justify-content: center; margin-top: 8px; font-size: .86rem; font-weight: 600; }
+    .btn-reset:hover { background: #f5f5f5; }
+
+    .error-tip {
+      font-size: .78rem;
+      color: #c0392b;
+      margin-top: 6px;
+      display: none;
+    }
+
+    /* ─── Status legend ─── */
+    .legend { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+    .legend-row { display: flex; align-items: center; gap: 10px; font-size: .82rem; color: #555; }
+
+    /* ─── Table ─── */
+    .table-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .table-top small { color: #aaa; font-size: .78rem; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+    thead th {
+      background: #305496;
+      color: #fff;
+      padding: 10px 14px;
+      text-align: left;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    tbody tr { border-bottom: 1px solid #eef0f5; transition: background .1s; }
+    tbody tr:hover { background: #f5f7fc; }
+    tbody td { padding: 10px 14px; vertical-align: middle; }
+    .empty { text-align: center; padding: 40px 0; color: #bbb; font-size: .9rem; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: .77rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-queued     { background: #e8f0fe; color: #305496; }
+    .badge-processing { background: #fff3cd; color: #856404; }
+    .badge-done       { background: #d4edda; color: #155724; }
+    .badge-failed     { background: #f8d7da; color: #721c24; }
+
+    .spinner {
+      width: 10px; height: 10px;
+      border: 2px solid rgba(133,100,4,.3);
+      border-top-color: #856404;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ─── Orders preview ─── */
+    .orders-section { margin-top: 20px; }
+
+    /* ─── Toast ─── */
+    .toast-wrap {
+      position: fixed;
+      bottom: 24px; right: 24px;
+      display: flex; flex-direction: column; gap: 8px;
+      z-index: 100;
+    }
+    .toast {
+      padding: 12px 18px;
+      border-radius: 8px;
+      font-size: .86rem;
+      font-weight: 500;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(0,0,0,.18);
+      animation: slideIn .2s ease;
+      max-width: 320px;
+    }
+    .toast.ok  { background: #1a7f4b; }
+    .toast.err { background: #c0392b; }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+  </svg>
+  <h1>Sales Reports</h1>
+  <span>сервис аналитических отчётов по продажам</span>
+</header>
+
+<div class="page">
+
+  <!-- Stats bar -->
+  <div class="stats-grid" id="statsGrid">
+    <div class="stat-card"><div class="val">…</div><div class="lbl">Всего заказов</div></div>
+    <div class="stat-card highlight"><div class="val">…</div><div class="lbl">Выполнено + оплачено</div></div>
+    <div class="stat-card warn"><div class="val">…</div><div class="lbl">Отменено</div></div>
+    <div class="stat-card"><div class="val">…</div><div class="lbl">Товаров в каталоге</div></div>
+    <div class="stat-card"><div class="val">…</div><div class="lbl">Категорий</div></div>
+    <div class="stat-card"><div class="val">…</div><div class="lbl">Позиций заказов</div></div>
+  </div>
+
+  <!-- Date hint -->
+  <div class="date-hint" id="dateHint">
+    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    <span id="dateHintText">Загрузка данных…</span>
+  </div>
+
+  <!-- Main grid -->
+  <div class="main-grid">
+
+    <!-- Left: create report + legend -->
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card">
+        <h2>Создать отчёт</h2>
+        <label for="dateFrom">Дата начала</label>
+        <input type="date" id="dateFrom" />
+        <label for="dateTo">Дата окончания</label>
+        <input type="date" id="dateTo" />
+        <p class="error-tip" id="dateError">Дата начала не может быть позже даты окончания</p>
+        <button class="btn btn-primary" onclick="createReport()">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          Создать отчёт
+        </button>
+        <button class="btn btn-outline" onclick="seedData()" title="Добавляет +30 новых заказов поверх существующих">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Добавить 30 заказов
+        </button>
+        <button class="btn btn-reset" onclick="resetData()" title="Удаляет всё и создаёт 120 заказов с нуля">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.95"/></svg>
+          Сбросить и пересоздать
+        </button>
+      </div>
+
+      <div class="card">
+        <h2>Статусы отчётов</h2>
+        <div class="legend">
+          <div class="legend-row"><span class="badge badge-queued">queued</span> ожидает обработки</div>
+          <div class="legend-row"><span class="badge badge-processing">⏳ processing</span> формируется</div>
+          <div class="legend-row"><span class="badge badge-done">✓ done</span> готов, можно скачать</div>
+          <div class="legend-row"><span class="badge badge-failed">✗ failed</span> ошибка генерации</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: reports table + orders preview -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+
+      <!-- Reports -->
+      <div class="card">
+        <div class="table-top">
+          <h2 style="margin:0;border:none;padding:0">Задачи отчётов</h2>
+          <div style="display:flex;align-items:center;gap:10px">
+            <small id="lastUpdate"></small>
+            <button class="btn btn-outline btn-sm" onclick="loadReports()">↻ Обновить</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Название</th>
+                <th>Период</th>
+                <th>Статус</th>
+                <th>Создан</th>
+                <th>Время генерации</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="reportsBody">
+              <tr><td colspan="6" class="empty">Загрузка…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Orders preview -->
+      <div class="card">
+        <div class="table-top">
+          <h2 style="margin:0;border:none;padding:0">Последние заказы в базе</h2>
+          <small>первые 20 записей — чтобы понять данные</small>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Клиент</th>
+                <th>Дата заказа</th>
+                <th>Статус</th>
+                <th>Позиций</th>
+              </tr>
+            </thead>
+            <tbody id="ordersBody">
+              <tr><td colspan="5" class="empty">Загрузка…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+const API = '';
+let autoTimer = null;
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+
+function toast(msg, type = 'ok') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.getElementById('toastWrap').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+function fmt(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('ru-RU', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+
+function duration(from, to) {
+  if (!from || !to) return '—';
+  const s = Math.round((new Date(to) - new Date(from)) / 1000);
+  return s < 60 ? `${s} с` : `${Math.floor(s/60)} м ${s%60} с`;
+}
+
+function badgeHtml(status) {
+  const map  = {queued:'badge-queued', processing:'badge-processing', done:'badge-done', failed:'badge-failed'};
+  const spin = status === 'processing' ? '<span class="spinner"></span>' : '';
+  const labels = {queued:'queued', processing:'processing', done:'✓ done', failed:'✗ failed'};
+  return `<span class="badge ${map[status]||''}">${spin}${labels[status]||status}</span>`;
+}
+
+function orderBadge(status) {
+  const map = {completed:'badge-done', paid:'badge-queued', cancelled:'badge-failed', created:'badge-processing'};
+  return `<span class="badge ${map[status]||''}">${status}</span>`;
+}
+
+function period(params) {
+  if (!params) return '—';
+  return `${params.date_from||''} — ${params.date_to||''}`;
+}
+
+// ── stats ─────────────────────────────────────────────────────────────────────
+
+async function loadStats() {
+  try {
+    const res = await fetch(`${API}/stats`);
+    if (!res.ok) return;
+    const s = await res.json();
+
+    const grid = document.getElementById('statsGrid');
+    grid.innerHTML = `
+      <div class="stat-card"><div class="val">${s.orders_total}</div><div class="lbl">Всего заказов</div></div>
+      <div class="stat-card highlight"><div class="val">${s.orders_completed + s.orders_paid}</div><div class="lbl">Выполнено + оплачено</div></div>
+      <div class="stat-card warn"><div class="val">${s.orders_cancelled}</div><div class="lbl">Отменено</div></div>
+      <div class="stat-card"><div class="val">${s.products_total}</div><div class="lbl">Товаров в каталоге</div></div>
+      <div class="stat-card"><div class="val">${s.categories_total}</div><div class="lbl">Категорий</div></div>
+      <div class="stat-card"><div class="val">${s.order_items_total}</div><div class="lbl">Позиций заказов</div></div>
+    `;
+
+    const hint = document.getElementById('dateHint');
+    const hintText = document.getElementById('dateHintText');
+
+    if (s.orders_total === 0) {
+      hint.className = 'date-hint empty';
+      hintText.innerHTML = '⚠ В базе нет данных. Нажмите <b>«Залить тестовые данные»</b> — появятся 120 заказов за последние 90 дней.';
+    } else {
+      hint.className = 'date-hint';
+      hintText.innerHTML = `📅 Заказы в базе: с <strong>${s.date_min}</strong> по <strong>${s.date_max}</strong> — выберите любой диапазон внутри этого периода для отчёта.`;
+      // автоподстановка дат
+      document.getElementById('dateFrom').value = s.date_min;
+      document.getElementById('dateTo').value   = s.date_max;
+    }
+  } catch(e) {
+    console.error('stats error', e);
+  }
+}
+
+// ── reports ───────────────────────────────────────────────────────────────────
+
+async function loadReports() {
+  try {
+    const res = await fetch(`${API}/reports`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    const tbody = document.getElementById('reportsBody');
+    if (!data.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty">Отчётов пока нет — создайте первый</td></tr>';
+    } else {
+      tbody.innerHTML = data.map(r => {
+        const action = r.status === 'done'
+          ? `<button class="btn btn-success btn-sm" onclick="download('${r.id}')">⬇ Скачать</button>`
+          : r.status === 'failed'
+          ? `<span title="${r.error_message||''}" style="cursor:help;font-size:.79rem;color:#c0392b">ℹ ошибка</span>`
+          : `<span style="color:#ccc;font-size:.8rem">ожидание…</span>`;
+        return `<tr>
+          <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.title}">${r.title}</td>
+          <td style="white-space:nowrap">${period(r.params)}</td>
+          <td>${badgeHtml(r.status)}</td>
+          <td style="color:#777;white-space:nowrap">${fmt(r.created_at)}</td>
+          <td style="color:#777;white-space:nowrap">${duration(r.started_at, r.finished_at)}</td>
+          <td>${action}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    const hasActive = data.some(r => r.status === 'queued' || r.status === 'processing');
+    clearTimeout(autoTimer);
+    if (hasActive) autoTimer = setTimeout(loadReports, 2000);
+
+    document.getElementById('lastUpdate').textContent = `обновлено ${new Date().toLocaleTimeString('ru-RU')}`;
+  } catch(e) {
+    toast('Не удалось загрузить отчёты: ' + e.message, 'err');
+  }
+}
+
+// ── orders preview ────────────────────────────────────────────────────────────
+
+async function loadOrders() {
+  try {
+    const res = await fetch(`${API}/orders/preview`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const tbody = document.getElementById('ordersBody');
+    if (!data.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty">Заказов нет — нажмите «Залить тестовые данные»</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.map(o => `<tr>
+      <td style="color:#aaa">#${o.id}</td>
+      <td>${o.customer_name}</td>
+      <td style="white-space:nowrap;color:#666">${o.created_at.slice(0,10)}</td>
+      <td>${orderBadge(o.status)}</td>
+      <td style="text-align:center">${o.items_count}</td>
+    </tr>`).join('');
+  } catch(e) {
+    console.error('orders preview error', e);
+  }
+}
+
+// ── actions ───────────────────────────────────────────────────────────────────
+
+async function createReport() {
+  const from = document.getElementById('dateFrom').value;
+  const to   = document.getElementById('dateTo').value;
+  const errEl = document.getElementById('dateError');
+  if (!from || !to) { toast('Укажите обе даты', 'err'); return; }
+  if (from > to) { errEl.style.display = 'block'; return; }
+  errEl.style.display = 'none';
+  try {
+    const res = await fetch(`${API}/reports/sales`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({date_from: from, date_to: to, format: 'xlsx'}),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      const msg = Array.isArray(data.detail) ? data.detail[0]?.msg : (data.detail || 'Ошибка');
+      toast(msg, 'err'); return;
+    }
+    toast('Задача создана, worker обрабатывает…');
+    loadReports();
+  } catch(e) {
+    toast('Ошибка: ' + e.message, 'err');
+  }
+}
+
+async function seedData() {
+  try {
+    const res = await fetch(`${API}/seed`, {method: 'POST'});
+    const data = await res.json();
+    if (!res.ok) { toast('Ошибка при заливке', 'err'); return; }
+    toast(`+${data.orders} заказов добавлено (${data.order_items} позиций)`);
+    await loadStats();
+    await loadOrders();
+  } catch(e) {
+    toast('Ошибка: ' + e.message, 'err');
+  }
+}
+
+async function resetData() {
+  if (!confirm('Удалить все заказы и создать 120 новых с нуля?')) return;
+  try {
+    const res = await fetch(`${API}/seed/reset`, {method: 'POST'});
+    const data = await res.json();
+    if (!res.ok) { toast('Ошибка при сбросе', 'err'); return; }
+    toast(`Данные пересозданы: ${data.orders} заказов, ${data.products} товаров`);
+    await loadStats();
+    await loadOrders();
+  } catch(e) {
+    toast('Ошибка: ' + e.message, 'err');
+  }
+}
+
+function download(id) {
+  window.location.href = `${API}/reports/${id}/download`;
+}
+
+// ── init ──────────────────────────────────────────────────────────────────────
+
+loadStats();
+loadReports();
+loadOrders();
+</script>
+</body>
+</html>
