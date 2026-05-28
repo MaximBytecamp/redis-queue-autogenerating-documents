@@ -1,5 +1,6 @@
 import logging
 import time
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
@@ -27,14 +28,15 @@ def wait_for_db(max_attempts: int = 30, delay: float = 1.0) -> None:
     raise RuntimeError("Database is not reachable")
 
 
-app = FastAPI(title="Sales Reports Service", version="1.0.0")
-
-
-@app.on_event("startup")
-def on_startup():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     wait_for_db()
     init_db()
     logger.info("Application started")
+    yield
+
+
+app = FastAPI(title="Sales Reports Service", version="1.0.0", lifespan=lifespan)
 
 
 @app.get("/health")
